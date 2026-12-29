@@ -85,11 +85,11 @@ class _SettingsPanelState extends State<_SettingsPanel> {
           Row(
             children: [
               Expanded(
-                child: _button(
-                  Icons.upload_rounded,
-                  'Export',
-                  () => exportBackup(widget.page),
-                ),
+                // The sheet would cover the message that says how it went.
+                child: _button(Icons.upload_rounded, 'Export', () {
+                  Navigator.pop(context);
+                  exportBackup(widget.page);
+                }),
               ),
               const SizedBox(width: 10),
               Expanded(

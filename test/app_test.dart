@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -43,6 +44,23 @@ class NoStorage extends Storage {
   NoStorage() : super(Directory('unused'));
   @override
   Future<void> save(PlannerData data) async {}
+}
+
+class FullDisk extends FilePickerPlatform {
+  @override
+  Future<Uri?> saveFile({
+    required String fileName,
+    required Uint8List bytes,
+    required String mimeType,
+    String? dialogTitle,
+    String? initialDirectory,
+    List<String>? allowedExtensions,
+    Function(FilePickerStatus)? onFileSaving,
+    DarwinOptions darwinOptions = const DarwinOptions(),
+    WindowsOptions windowsOptions = const WindowsOptions(),
+    LinuxOptions linuxOptions = const LinuxOptions(),
+    WebOptions webOptions = const WebOptions(),
+  }) async => throw const FileSystemException('Disk full');
 }
 
 PlannerStore storeWith(PlannerData data) =>
@@ -132,6 +150,19 @@ void main() {
           .first,
     );
     expect(sheet.color, papers.first.dark);
+    await done(tester);
+  });
+
+  testWidgets('the sheet closes so the export result shows', (tester) async {
+    FilePickerPlatform.instance = FullDisk();
+    await open(tester, const Size(390, 844));
+    await tester.tap(find.byTooltip('Settings'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Export'));
+    await tester.tap(find.text('Export'));
+    await tester.pumpAndSettle();
+    expect(find.byType(BottomSheet), findsNothing);
+    expect(find.text("Couldn't save the backup"), findsOneWidget);
     await done(tester);
   });
 

@@ -101,6 +101,13 @@ ThemeData plannerTheme(Palette p) {
         outline: p.line,
         outlineVariant: p.line,
         surfaceTint: Colors.transparent,
+        // The time picker draws itself from these.
+        surfaceContainerHigh: p.paper,
+        surfaceContainerHighest: p.card,
+        primaryContainer: p.tint(p.accent),
+        onPrimaryContainer: p.ink,
+        tertiaryContainer: p.tint(p.accent),
+        onTertiaryContainer: p.ink,
       );
   final base = ThemeData(colorScheme: scheme, extensions: [p]);
   final text = base.textTheme.apply(bodyColor: p.ink, displayColor: p.ink);

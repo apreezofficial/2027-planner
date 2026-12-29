@@ -23,8 +23,10 @@ void main() {
         final grid = monthGrid(m, sunday: sunday);
         expect(grid.length % 7, 0);
         expect(grid.first.weekday, sunday ? 7 : 1);
-        expect(grid.where((x) => x.year == 2027 && x.month == m).length,
-            daysInMonth(2027, m));
+        expect(
+          grid.where((x) => x.year == 2027 && x.month == m).length,
+          daysInMonth(2027, m),
+        );
         expect(grid.every(inPlanner), isTrue);
         for (var i = 1; i < grid.length; i++) {
           expect(daysBetween(grid[i - 1], grid[i]), 1);

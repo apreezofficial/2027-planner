@@ -84,7 +84,9 @@ class Reminders {
     _timer?.cancel();
     _timer = Timer(const Duration(milliseconds: 400), () {
       _queue = _queue
-          .then((_) => _schedule(upcomingReminders(entries(), DateTime.now()), h24))
+          .then(
+            (_) => _schedule(upcomingReminders(entries(), DateTime.now()), h24),
+          )
           .catchError((Object e) => debugPrint('Reminders not scheduled: $e'));
     });
   }

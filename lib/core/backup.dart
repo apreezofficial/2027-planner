@@ -40,7 +40,8 @@ class PlannerData {
         throw const FormatException('Made by a newer version');
       }
       List<T> all<T>(String key, T Function(Map<String, dynamic>) read) => [
-        for (final item in json[key] as List) read(item as Map<String, dynamic>),
+        for (final item in json[key] as List)
+          read(item as Map<String, dynamic>),
       ];
       return PlannerData(
         entries: all('entries', Entry.fromJson),

@@ -28,10 +28,11 @@ final busy = PlannerData(
       ),
   ],
   goals: const [
-    Goal(id: 'g', title: 'Read more books than last year', steps: [
-      GoalStep('January book', done: true),
-      GoalStep('February book'),
-    ]),
+    Goal(
+      id: 'g',
+      title: 'Read more books than last year',
+      steps: [GoalStep('January book', done: true), GoalStep('February book')],
+    ),
     Goal(id: 'm', title: 'Save', month: 2),
   ],
   habits: const [Habit(id: 'h', name: 'Morning run before work', color: 3)],
@@ -116,6 +117,24 @@ void main() {
     await done(tester);
   });
 
+  testWidgets('an open sheet follows a change to dark', (tester) async {
+    await open(tester, const Size(390, 844));
+    await tester.tap(find.byTooltip('Settings'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Dark'));
+    await tester.pumpAndSettle();
+    final sheet = tester.widget<Material>(
+      find
+          .descendant(
+            of: find.byType(BottomSheet),
+            matching: find.byType(Material),
+          )
+          .first,
+    );
+    expect(sheet.color, papers.first.dark);
+    await done(tester);
+  });
+
   testWidgets('swiping changes the month', (tester) async {
     final store = await open(tester, const Size(390, 844));
     await tester.fling(find.byType(PageView), const Offset(-300, 0), 1200);
@@ -146,7 +165,12 @@ void main() {
 
   test('text stays readable on every paper and accent', () {
     for (final paper in papers) {
-      for (final accent in [...accentPresets, 0xFFFFFF00, 0xFF000000, 0xFFFFFFFF]) {
+      for (final accent in [
+        ...accentPresets,
+        0xFFFFFF00,
+        0xFF000000,
+        0xFFFFFFFF,
+      ]) {
         for (final dark in [false, true]) {
           final p = Palette(Color(accent), paper, dark);
           final why = '${paper.name} ${accent.toRadixString(16)} dark=$dark';
@@ -156,10 +180,16 @@ void main() {
             greaterThan(4.4),
             reason: why,
           );
-          expect(contrast(p.accentText, p.paper), greaterThanOrEqualTo(4.5),
-              reason: why);
-          expect(contrast(p.onAccent, p.accent), greaterThanOrEqualTo(3),
-              reason: why);
+          expect(
+            contrast(p.accentText, p.paper),
+            greaterThanOrEqualTo(4.5),
+            reason: why,
+          );
+          expect(
+            contrast(p.onAccent, p.accent),
+            greaterThanOrEqualTo(3),
+            reason: why,
+          );
         }
       }
     }

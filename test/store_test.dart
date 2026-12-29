@@ -47,10 +47,12 @@ final sample = PlannerData(
     entry('c', type: EntryType.note),
   ],
   goals: const [
-    Goal(id: 'g', title: 'Read', month: 3, steps: [
-      GoalStep('One', done: true),
-      GoalStep('Two'),
-    ]),
+    Goal(
+      id: 'g',
+      title: 'Read',
+      month: 3,
+      steps: [GoalStep('One', done: true), GoalStep('Two')],
+    ),
     Goal(id: 'y', title: 'Save', done: true),
   ],
   habits: const [
@@ -87,13 +89,16 @@ void main() {
       expect((await storage.load()).isEmpty, isTrue);
     });
 
-    test('a damaged file falls back to the previous save and is kept', () async {
-      await storage.save(sample);
-      await storage.save(const PlannerData());
-      file('planner.json').writeAsStringSync('{"app":"planner-2027","ver');
-      expect((await storage.load()).encode(), sample.encode());
-      expect(dir.listSync().any((f) => f.path.contains('.damaged-')), isTrue);
-    });
+    test(
+      'a damaged file falls back to the previous save and is kept',
+      () async {
+        await storage.save(sample);
+        await storage.save(const PlannerData());
+        file('planner.json').writeAsStringSync('{"app":"planner-2027","ver');
+        expect((await storage.load()).encode(), sample.encode());
+        expect(dir.listSync().any((f) => f.path.contains('.damaged-')), isTrue);
+      },
+    );
 
     test('quick saves land in order', () async {
       await Future.wait([
@@ -143,8 +148,11 @@ void main() {
         good.replaceFirst('"type":"event"', '"type":"thing"'),
         good.replaceFirst('"days":[1,3,5]', '"days":["Mon"]'),
       ]) {
-        expect(() => PlannerData.decode(bad), throwsFormatException,
-            reason: bad);
+        expect(
+          () => PlannerData.decode(bad),
+          throwsFormatException,
+          reason: bad,
+        );
       }
     });
 
@@ -152,8 +160,13 @@ void main() {
       final store = PlannerStore(
         storage,
         PlannerData(
-          entries: [entry('mine'), entry('b', title: 'old')],
-          habits: const [Habit(id: 'h', name: 'Run', log: {'2027-01-02'})],
+          entries: [
+            entry('mine'),
+            entry('b', title: 'old'),
+          ],
+          habits: const [
+            Habit(id: 'h', name: 'Run', log: {'2027-01-02'}),
+          ],
         ),
       );
       await store.import(sample, replace: false);
@@ -173,31 +186,39 @@ void main() {
     test('a day lists untimed entries first, then by time', () {
       final store = PlannerStore(
         storage,
-        PlannerData(entries: [
-          entry('late', start: 900),
-          entry('any1'),
-          entry('early', start: 480),
-          entry('any2'),
-        ]),
+        PlannerData(
+          entries: [
+            entry('late', start: 900),
+            entry('any1'),
+            entry('early', start: 480),
+            entry('any2'),
+          ],
+        ),
       );
-      expect(store.on(jan4).map((e) => e.id), ['any1', 'any2', 'early', 'late']);
+      expect(store.on(jan4).map((e) => e.id), [
+        'any1',
+        'any2',
+        'early',
+        'late',
+      ]);
       expect(store.on(addDays(jan4, 1)), isEmpty);
     });
 
     test('unfinished tasks exclude done tasks, events and notes', () {
       final store = PlannerStore(
         storage,
-        PlannerData(entries: [
-          entry('open'),
-          entry('done', done: true),
-          entry('event', type: EntryType.event),
-          entry('today', date: addDays(jan4, 1)),
-        ]),
+        PlannerData(
+          entries: [
+            entry('open'),
+            entry('done', done: true),
+            entry('event', type: EntryType.event),
+            entry('today', date: addDays(jan4, 1)),
+          ],
+        ),
       );
-      expect(
-        store.unfinishedBefore(addDays(jan4, 1)).map((e) => e.id),
-        ['open'],
-      );
+      expect(store.unfinishedBefore(addDays(jan4, 1)).map((e) => e.id), [
+        'open',
+      ]);
     });
 
     test('search finds words in any order across everything', () {
@@ -272,8 +293,10 @@ void main() {
       ], now);
       expect(list.map((e) => e.id), ['soon', 'later']);
       expect(list.first.remindAt, DateTime(2027, 1, 4, 9, 50));
-      expect(entry('x', start: 60, remind: 1440).remindAt,
-          DateTime(2027, 1, 3, 1));
+      expect(
+        entry('x', start: 60, remind: 1440).remindAt,
+        DateTime(2027, 1, 3, 1),
+      );
     });
 
     test('never more than iOS allows', () {

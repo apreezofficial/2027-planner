@@ -120,7 +120,12 @@ class _GoalCard extends StatelessWidget {
             Row(
               children: [
                 if (g.steps.isEmpty)
-                  Tick(g.done, p.accent, () => store.putGoal(g.toggle()), label: g.title)
+                  Tick(
+                    g.done,
+                    p.accent,
+                    () => store.putGoal(g.toggle()),
+                    label: g.title,
+                  )
                 else
                   SizedBox.square(
                     dimension: 44,
@@ -251,7 +256,11 @@ class _GoalEditorState extends State<_GoalEditor> {
           for (final step in _steps)
             Row(
               children: [
-                Icon(Icons.subdirectory_arrow_right_rounded, size: 18, color: p.muted),
+                Icon(
+                  Icons.subdirectory_arrow_right_rounded,
+                  size: 18,
+                  color: p.muted,
+                ),
                 const SizedBox(width: 10),
                 Expanded(
                   child: TextField(
@@ -299,7 +308,11 @@ class _GoalEditorState extends State<_GoalEditor> {
                   final store = Planner.read(context);
                   Navigator.pop(context);
                   store.removeGoal(goal.id);
-                  toast(widget.page, 'Deleted', undo: () => store.putGoal(goal));
+                  toast(
+                    widget.page,
+                    'Deleted',
+                    undo: () => store.putGoal(goal),
+                  );
                 }),
                 const SizedBox(width: 8),
               ],
@@ -339,9 +352,8 @@ class _Chip extends StatelessWidget {
             child: Text(
               label,
               textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.labelMedium!.copyWith(
-                color: selected ? p.onAccent : p.ink,
-              ),
+              style: Theme.of(context).textTheme.labelMedium!
+                  .copyWith(color: selected ? p.onAccent : p.ink),
             ),
           ),
         ),
@@ -357,7 +369,11 @@ class HabitsView extends StatelessWidget {
   Widget build(BuildContext context) {
     final habits = Planner.of(context).habits;
     if (habits.isEmpty) {
-      return _Empty(Icons.repeat_rounded, 'Add a habit', () => editHabit(context));
+      return _Empty(
+        Icons.repeat_rounded,
+        'Add a habit',
+        () => editHabit(context),
+      );
     }
     return ListView(
       padding: _pagePadding(context),
@@ -391,7 +407,11 @@ class _HabitCard extends StatelessWidget {
               children: [
                 Expanded(child: Text(h.name, style: text.titleMedium)),
                 if (streak > 0) ...[
-                  Icon(Icons.local_fire_department_rounded, size: 18, color: color),
+                  Icon(
+                    Icons.local_fire_department_rounded,
+                    size: 18,
+                    color: color,
+                  ),
                   const SizedBox(width: 3),
                   Text('$streak', style: text.labelMedium),
                 ],
@@ -536,7 +556,8 @@ class _HabitEditorState extends State<_HabitEditor> {
             key: const Key('title'),
             controller: _name,
             autofocus: widget.habit == null,
-            style: Theme.of(context).textTheme.titleMedium!.copyWith(fontSize: 21),
+            style: Theme.of(context).textTheme.titleMedium!
+                .copyWith(fontSize: 21),
             decoration: const InputDecoration(hintText: 'Habit'),
             textCapitalization: TextCapitalization.sentences,
             onSubmitted: (_) => _save(),
@@ -564,7 +585,11 @@ class _HabitEditorState extends State<_HabitEditor> {
                   final store = Planner.read(context);
                   Navigator.pop(context);
                   store.removeHabit(habit.id);
-                  toast(widget.page, 'Deleted', undo: () => store.putHabit(habit));
+                  toast(
+                    widget.page,
+                    'Deleted',
+                    undo: () => store.putHabit(habit),
+                  );
                 }),
                 const SizedBox(width: 8),
               ],

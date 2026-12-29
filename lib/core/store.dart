@@ -216,13 +216,14 @@ class PlannerStore extends ChangeNotifier {
       return words.every(t.contains);
     }
 
-    final found = [
-      for (final e in _entries.values)
-        if (match('${e.title} ${e.body}')) e,
-    ]..sort((a, b) {
-        final byDay = a.date.compareTo(b.date);
-        return byDay != 0 ? byDay : (a.start ?? -1).compareTo(b.start ?? -1);
-      });
+    final found =
+        [
+          for (final e in _entries.values)
+            if (match('${e.title} ${e.body}')) e,
+        ]..sort((a, b) {
+          final byDay = a.date.compareTo(b.date);
+          return byDay != 0 ? byDay : (a.start ?? -1).compareTo(b.start ?? -1);
+        });
     return [
       for (final g in _goals.values)
         if (match([g.title, ...g.steps.map((s) => s.title)].join(' ')))

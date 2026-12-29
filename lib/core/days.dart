@@ -14,7 +14,13 @@ const monthNames = [
   'August', 'September', 'October', 'November', 'December',
 ];
 const weekdayNames = [
-  'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday', //
+  'Monday',
+  'Tuesday',
+  'Wednesday',
+  'Thursday',
+  'Friday',
+  'Saturday',
+  'Sunday', //
 ];
 
 String shortMonth(int month) => monthNames[month - 1].substring(0, 3);

@@ -55,7 +55,8 @@ class _ShellState extends State<Shell> {
 
   /// Desktop shortcuts, ignored while typing or while a panel is open.
   bool _onKey(KeyEvent event) {
-    if (event is! KeyDownEvent || !(ModalRoute.of(context)?.isCurrent ?? false)) {
+    if (event is! KeyDownEvent ||
+        !(ModalRoute.of(context)?.isCurrent ?? false)) {
       return false;
     }
     final keys = HardwareKeyboard.instance;
@@ -128,22 +129,33 @@ class _ShellState extends State<Shell> {
         ),
       ],
     );
-    return Scaffold(
-      floatingActionButton: wide || store.view == PlannerView.year
-          ? null
-          : const _AddButton(),
-      bottomNavigationBar: wide ? null : const _BottomBar(),
-      body: SafeArea(
-        bottom: wide,
-        child: wide
-            ? Row(
-                children: [
-                  const _Sidebar(),
-                  VerticalDivider(width: 1, color: Palette.of(context).line),
-                  Expanded(child: body),
-                ],
-              )
-            : body,
+    final p = Palette.of(context);
+    final icons = p.dark ? Brightness.light : Brightness.dark;
+    return AnnotatedRegion(
+      value: SystemUiOverlayStyle(
+        statusBarColor: Colors.transparent,
+        statusBarIconBrightness: icons,
+        statusBarBrightness: p.dark ? Brightness.dark : Brightness.light,
+        systemNavigationBarColor: p.paper,
+        systemNavigationBarIconBrightness: icons,
+      ),
+      child: Scaffold(
+        floatingActionButton: wide || store.view == PlannerView.year
+            ? null
+            : const _AddButton(),
+        bottomNavigationBar: wide ? null : const _BottomBar(),
+        body: SafeArea(
+          bottom: wide,
+          child: wide
+              ? Row(
+                  children: [
+                    const _Sidebar(),
+                    VerticalDivider(width: 1, color: p.line),
+                    Expanded(child: body),
+                  ],
+                )
+              : body,
+        ),
       ),
     );
   }
@@ -188,7 +200,12 @@ class _Header extends StatelessWidget {
       PlannerView.habits => 'Habits',
     };
     return Padding(
-      padding: EdgeInsets.fromLTRB(wide ? 24 : 16, wide ? 18 : 8, wide ? 16 : 6, 12),
+      padding: EdgeInsets.fromLTRB(
+        wide ? 24 : 16,
+        wide ? 18 : 8,
+        wide ? 16 : 6,
+        12,
+      ),
       child: Column(
         children: [
           Row(
@@ -210,9 +227,8 @@ class _Header extends StatelessWidget {
                   padding: const EdgeInsets.symmetric(horizontal: 8),
                   child: Text(
                     'W${isoWeek(addDays(week, 3))}',
-                    style: Theme.of(context).textTheme.labelMedium!.copyWith(
-                      color: Palette.of(context).muted,
-                    ),
+                    style: Theme.of(context).textTheme.labelMedium!
+                        .copyWith(color: Palette.of(context).muted),
                   ),
                 ),
               if (wide && calendar && view != PlannerView.year) ...[
@@ -237,7 +253,11 @@ class _Header extends StatelessWidget {
                   ),
                 ),
               if (!wide) ...[
-                RoundButton(Icons.search_rounded, 'Search', () => openSearch(context)),
+                RoundButton(
+                  Icons.search_rounded,
+                  'Search',
+                  () => openSearch(context),
+                ),
                 RoundButton(
                   Icons.palette_outlined,
                   'Settings',
@@ -264,38 +284,41 @@ class _BottomBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final store = Planner.of(context);
     final p = Palette.of(context);
-    Widget item(IconData icon, String label, bool on, VoidCallback onTap) => Expanded(
-      child: Semantics(
-        button: true,
-        selected: on,
-        child: InkWell(
-          onTap: onTap,
-          child: SizedBox(
-            height: 56,
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Icon(icon, size: 23, color: on ? p.accentText : p.muted),
-                const SizedBox(height: 2),
-                Text(
-                  label,
-                  textScaler: TextScaler.noScaling,
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: on ? FontWeight.w700 : FontWeight.w500,
-                    color: on ? p.accentText : p.muted,
-                  ),
+    Widget item(IconData icon, String label, bool on, VoidCallback onTap) =>
+        Expanded(
+          child: Semantics(
+            button: true,
+            selected: on,
+            child: InkWell(
+              onTap: onTap,
+              child: SizedBox(
+                height: 56,
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(icon, size: 23, color: on ? p.accentText : p.muted),
+                    const SizedBox(height: 2),
+                    Text(
+                      label,
+                      textScaler: TextScaler.noScaling,
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: on ? FontWeight.w700 : FontWeight.w500,
+                        color: on ? p.accentText : p.muted,
+                      ),
+                    ),
+                  ],
                 ),
-              ],
+              ),
             ),
           ),
-        ),
-      ),
-    );
+        );
     return Material(
       color: p.paper,
       child: DecoratedBox(
-        decoration: BoxDecoration(border: Border(top: BorderSide(color: p.line))),
+        decoration: BoxDecoration(
+          border: Border(top: BorderSide(color: p.line)),
+        ),
         child: SafeArea(
           top: false,
           child: Row(
@@ -337,41 +360,45 @@ class _Sidebar extends StatelessWidget {
   Widget build(BuildContext context) {
     final store = Planner.of(context);
     final p = Palette.of(context);
-    Widget item(IconData icon, String label, VoidCallback onTap, {bool on = false}) =>
-        Padding(
-          padding: const EdgeInsets.only(bottom: 2),
-          child: Semantics(
-            button: true,
-            selected: on,
-            child: Material(
-              color: on ? p.tint(p.accent, .18) : Colors.transparent,
-              borderRadius: BorderRadius.circular(12),
-              clipBehavior: Clip.antiAlias,
-              child: InkWell(
-                onTap: onTap,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
-                  child: Row(
-                    children: [
-                      Icon(icon, size: 20, color: on ? p.accentText : p.muted),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Text(
-                          label,
-                          maxLines: 1,
-                          style: TextStyle(
-                            fontSize: 15,
-                            fontWeight: on ? FontWeight.w600 : FontWeight.w500,
-                          ),
-                        ),
+    Widget item(
+      IconData icon,
+      String label,
+      VoidCallback onTap, {
+      bool on = false,
+    }) => Padding(
+      padding: const EdgeInsets.only(bottom: 2),
+      child: Semantics(
+        button: true,
+        selected: on,
+        child: Material(
+          color: on ? p.tint(p.accent, .18) : Colors.transparent,
+          borderRadius: BorderRadius.circular(12),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: onTap,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+              child: Row(
+                children: [
+                  Icon(icon, size: 20, color: on ? p.accentText : p.muted),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      label,
+                      maxLines: 1,
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: on ? FontWeight.w600 : FontWeight.w500,
                       ),
-                    ],
+                    ),
                   ),
-                ),
+                ],
               ),
             ),
           ),
-        );
+        ),
+      ),
+    );
     return SizedBox(
       width: 212,
       child: LayoutBuilder(
@@ -414,7 +441,11 @@ class _Sidebar extends StatelessWidget {
                     ],
                     const Spacer(),
                     const SizedBox(height: 16),
-                    item(Icons.search_rounded, 'Search', () => openSearch(context)),
+                    item(
+                      Icons.search_rounded,
+                      'Search',
+                      () => openSearch(context),
+                    ),
                     item(
                       Icons.palette_outlined,
                       'Settings',

@@ -18,10 +18,8 @@ Future<void> main() async {
   final store = PlannerStore(storage, await storage.load());
   runApp(PlannerApp(store));
 
-  void sync() => Reminders.instance.sync(
-    () => store.entries,
-    h24: store.settings.h24,
-  );
+  void sync() =>
+      Reminders.instance.sync(() => store.entries, h24: store.settings.h24);
   await Reminders.instance.start(
     (day) => store.select(parseKey(day), show: PlannerView.day),
   );
@@ -40,6 +38,20 @@ class PlannerApp extends StatefulWidget {
 class _PlannerAppState extends State<PlannerApp> {
   late final AppLifecycleListener _life;
   DateTime _day = today();
+
+  // Themes are costly to build and every change to the store lands here.
+  (int, int)? _themeKey;
+  late ThemeData _light, _dark;
+
+  void _updateThemes(Settings s) {
+    final key = (s.accent, s.paper);
+    if (key == _themeKey) return;
+    _themeKey = key;
+    final accent = Color(s.accent);
+    final paper = papers[s.paper.clamp(0, papers.length - 1)];
+    _light = plannerTheme(Palette(accent, paper, false));
+    _dark = plannerTheme(Palette(accent, paper, true));
+  }
 
   @override
   void initState() {
@@ -74,13 +86,12 @@ class _PlannerAppState extends State<PlannerApp> {
     child: Builder(
       builder: (context) {
         final s = Planner.of(context).settings;
-        final accent = Color(s.accent);
-        final paper = papers[s.paper.clamp(0, papers.length - 1)];
+        _updateThemes(s);
         return MaterialApp(
           title: '2027 Planner',
           debugShowCheckedModeBanner: false,
-          theme: plannerTheme(Palette(accent, paper, false)),
-          darkTheme: plannerTheme(Palette(accent, paper, true)),
+          theme: _light,
+          darkTheme: _dark,
           themeMode: switch (s.look) {
             Look.system => ThemeMode.system,
             Look.light => ThemeMode.light,

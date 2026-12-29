@@ -94,9 +94,7 @@ class _SearchState extends State<_Search> {
                 EntryType.event => Icons.event_rounded,
                 EntryType.note => Icons.notes_rounded,
               },
-        color: e == null
-            ? p.accentText
-            : p.mark(e.color),
+        color: e == null ? p.accentText : p.mark(e.color),
       ),
       title: Text(hit.title, maxLines: 1, overflow: TextOverflow.ellipsis),
       subtitle: e == null

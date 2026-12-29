@@ -167,7 +167,11 @@ class _CarryOver extends StatelessWidget {
           TextButton(
             onPressed: () {
               store.putEntries([for (final e in late) e.copyWith(date: day)]);
-              toast(context, 'Moved to today', undo: () => store.putEntries(late));
+              toast(
+                context,
+                'Moved to today',
+                undo: () => store.putEntries(late),
+              );
             },
             child: const Text('Move to today'),
           ),
@@ -195,6 +199,7 @@ class _HabitRow extends StatelessWidget {
           for (final h in habits)
             Semantics(
               checked: h.doneOn(day),
+              enabled: true,
               button: true,
               child: Material(
                 color: h.doneOn(day) ? p.tint(p.mark(h.color), .3) : p.card,
@@ -480,7 +485,8 @@ class _Block extends StatelessWidget {
                 SizedBox(
                   width: 40,
                   child: OverflowBox(
-                    minWidth: 0, minHeight: 0,
+                    minWidth: 0,
+                    minHeight: 0,
                     maxHeight: 44,
                     maxWidth: 44,
                     child: Tick(

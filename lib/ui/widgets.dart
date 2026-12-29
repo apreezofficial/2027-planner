@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -59,9 +61,13 @@ Future<T?> showPanel<T>(BuildContext context, Widget child) {
     isScrollControlled: true,
     useSafeArea: true,
     showDragHandle: true,
-    backgroundColor: Palette.of(context).paper,
     builder: (context) => Padding(
-      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+      padding: EdgeInsets.only(
+        bottom: max(
+          MediaQuery.viewInsetsOf(context).bottom,
+          MediaQuery.viewPaddingOf(context).bottom,
+        ),
+      ),
       child: child,
     ),
   );
@@ -120,9 +126,10 @@ class Segments<T> extends StatelessWidget {
                       child: Text(
                         label,
                         maxLines: 1,
-                        style: Theme.of(context).textTheme.labelMedium!.copyWith(
-                          color: key == value ? p.onAccent : p.muted,
-                        ),
+                        style: Theme.of(context).textTheme.labelMedium!
+                            .copyWith(
+                              color: key == value ? p.onAccent : p.muted,
+                            ),
                       ),
                     ),
                   ),
@@ -136,7 +143,13 @@ class Segments<T> extends StatelessWidget {
 }
 
 class Swatches extends StatelessWidget {
-  const Swatches(this.colors, this.selected, this.onTap, {super.key, this.names});
+  const Swatches(
+    this.colors,
+    this.selected,
+    this.onTap, {
+    super.key,
+    this.names,
+  });
   final List<Color> colors;
   final int selected;
   final ValueChanged<int> onTap;
@@ -185,7 +198,14 @@ class Swatches extends StatelessWidget {
 
 /// The tick box used by tasks, habits and goals.
 class Tick extends StatelessWidget {
-  const Tick(this.done, this.color, this.onTap, {super.key, this.label, this.size = 24});
+  const Tick(
+    this.done,
+    this.color,
+    this.onTap, {
+    super.key,
+    this.label,
+    this.size = 24,
+  });
   final bool done;
   final Color color;
   final VoidCallback? onTap;
@@ -194,9 +214,9 @@ class Tick extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final p = Palette.of(context);
     return Semantics(
       checked: done,
+      enabled: onTap != null,
       label: label,
       button: true,
       child: GestureDetector(
@@ -217,10 +237,7 @@ class Tick extends StatelessWidget {
               decoration: BoxDecoration(
                 color: done ? color : Colors.transparent,
                 borderRadius: BorderRadius.circular(size * .34),
-                border: Border.all(
-                  color: done ? color : p.ink.withValues(alpha: .4),
-                  width: 1.8,
-                ),
+                border: Border.all(color: color, width: 2),
               ),
               child: done
                   ? Icon(
@@ -418,9 +435,8 @@ class MonthDots extends StatelessWidget {
               children: [
                 Text(
                   '${d.day}',
-                  textScaler: MediaQuery.textScalerOf(
-                    context,
-                  ).clamp(maxScaleFactor: 1.3),
+                  textScaler: MediaQuery.textScalerOf(context)
+                      .clamp(maxScaleFactor: 1.3),
                   style: TextStyle(
                     fontSize: 16,
                     height: 1.2,
@@ -443,7 +459,9 @@ class MonthDots extends StatelessWidget {
                           shape: BoxShape.circle,
                           color: isSelected
                               ? p.onAccent
-                              : p.mark(e.color).withValues(alpha: outside ? .4 : 1),
+                              : p
+                                    .mark(e.color)
+                                    .withValues(alpha: outside ? .4 : 1),
                         ),
                       ),
                     if (entries.isEmpty) const SizedBox(height: 5),

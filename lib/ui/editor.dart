@@ -72,9 +72,8 @@ class _EntryEditorState extends State<_EntryEditor> {
       context: context,
       initialTime: TimeOfDay(hour: initial ~/ 60 % 24, minute: initial % 60),
       builder: (context, child) => MediaQuery(
-        data: MediaQuery.of(
-          context,
-        ).copyWith(alwaysUse24HourFormat: store.settings.h24),
+        data: MediaQuery.of(context)
+            .copyWith(alwaysUse24HourFormat: store.settings.h24),
         child: child!,
       ),
     );
@@ -100,11 +99,14 @@ class _EntryEditorState extends State<_EntryEditor> {
       done: _type == EntryType.task && (widget.entry?.done ?? false),
     );
     final messenger = ScaffoldMessenger.of(widget.page);
-    Planner.read(context).putEntry(entry);
+    final store = Planner.read(context)..putEntry(entry);
     Navigator.pop(context);
     if (entry.remind != null) {
       Reminders.instance.allow().then((ok) {
-        if (!ok && messenger.mounted) {
+        // Anything scheduled before permission was given may have been dropped.
+        if (ok) {
+          store.onEntriesChanged?.call();
+        } else if (messenger.mounted) {
           toastOn(messenger, 'Turn on notifications to get reminders');
         }
       });
@@ -189,7 +191,9 @@ class _EntryEditorState extends State<_EntryEditor> {
                         }
                       },
                       child: Text(
-                        _end == null ? 'Add end' : 'to ${clock(_end!, h24: h24)}',
+                        _end == null
+                            ? 'Add end'
+                            : 'to ${clock(_end!, h24: h24)}',
                       ),
                     ),
                     RoundButton(
@@ -201,7 +205,7 @@ class _EntryEditorState extends State<_EntryEditor> {
           ),
           if (_start != null)
             PopupMenuButton<int>(
-              tooltip: 'Reminder',
+              tooltip: '',
               color: p.card,
               // Menus treat null as "dismissed", so -1 stands for none.
               onSelected: (v) => setState(() => _remind = v < 0 ? null : v),

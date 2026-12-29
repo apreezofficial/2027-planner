@@ -164,7 +164,8 @@ class _MiniMonth extends StatelessWidget {
     ];
     return Semantics(
       button: true,
-      label: '${monthNames[month - 1]}, ${counts.fold(0, (a, b) => a + b)} entries',
+      label:
+          '${monthNames[month - 1]}, ${counts.fold(0, (a, b) => a + b)} entries',
       child: Material(
         color: p.card,
         borderRadius: BorderRadius.circular(16),
@@ -395,7 +396,15 @@ class _MonthBoxes extends StatelessWidget {
                 children: [
                   for (var col = 0; col < 7; col++)
                     Expanded(
-                      child: _box(context, store, p, grid[row * 7 + col], now, row, col),
+                      child: _box(
+                        context,
+                        store,
+                        p,
+                        grid[row * 7 + col],
+                        now,
+                        row,
+                        col,
+                      ),
                     ),
                 ],
               ),
@@ -469,7 +478,10 @@ class _MonthBoxes extends StatelessWidget {
                       ),
                     ),
                     for (final e in entries.take(shown))
-                      SizedBox(height: line, child: _Pill(e, faded: outside)),
+                      SizedBox(
+                        height: line,
+                        child: _Pill(e, faded: outside),
+                      ),
                     if (shown < entries.length && room > 0)
                       SizedBox(
                         height: line,
@@ -732,7 +744,9 @@ class _WeekCard extends StatelessWidget {
                           fontSize: 14,
                           height: 1.25,
                           color: e.done ? p.muted : p.ink,
-                          decoration: e.done ? TextDecoration.lineThrough : null,
+                          decoration: e.done
+                              ? TextDecoration.lineThrough
+                              : null,
                         ),
                       ),
                       if (e.start != null)
@@ -748,7 +762,8 @@ class _WeekCard extends StatelessWidget {
                     width: 26,
                     height: 20,
                     child: OverflowBox(
-                    minWidth: 0, minHeight: 0,
+                      minWidth: 0,
+                      minHeight: 0,
                       maxWidth: 44,
                       maxHeight: 44,
                       child: Tick(

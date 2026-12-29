@@ -114,7 +114,7 @@ ThemeData plannerTheme(Palette p) {
         fontSize: 28,
         height: 1.1,
         fontWeight: FontWeight.w700,
-        letterSpacing: -.8,
+        letterSpacing: -.5,
       ),
       titleMedium: text.titleMedium!.copyWith(
         fontSize: 17,
@@ -144,6 +144,12 @@ ThemeData plannerTheme(Palette p) {
     dialogTheme: DialogThemeData(
       backgroundColor: p.paper,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+    ),
+    // Read from the theme so an open sheet follows a change of colours.
+    bottomSheetTheme: BottomSheetThemeData(
+      backgroundColor: p.paper,
+      modalBackgroundColor: p.paper,
+      dragHandleColor: p.muted,
     ),
     pageTransitionsTheme: const PageTransitionsTheme(
       builders: {

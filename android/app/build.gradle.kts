@@ -6,7 +6,7 @@ plugins {
 
 android {
     namespace = "com.apreezofficial.planner2027"
-    compileSdk = flutter.compileSdkVersion
+    compileSdk = 37
     ndkVersion = flutter.ndkVersion
 
     compileOptions {

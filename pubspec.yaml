@@ -1,0 +1,23 @@
+name: planner2027
+description: "A digital planner for 2027."
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: ^3.13.7
+
+dependencies:
+  file_picker: ^13.6.3
+  flutter:
+    sdk: flutter
+  flutter_local_notifications: ^23.2.0
+  path_provider: ^2.1.7
+  timezone: ^0.11.2
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true

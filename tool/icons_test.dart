@@ -40,14 +40,18 @@ Future<Uint8List> png(
   final s = size.toDouble();
   if (background) {
     canvas.drawRRect(
-      RRect.fromRectAndRadius(Offset.zero & Size(s, s), Radius.circular(s * corner)),
+      RRect.fromRectAndRadius(
+        Offset.zero & Size(s, s),
+        Radius.circular(s * corner),
+      ),
       Paint()..color = accent,
     );
   }
   canvas.translate(s * (1 - scale) / 2, s * (1 - scale) / 2);
   drawPage(canvas, s * scale);
   final image = await recorder.endRecording().toImage(size, size);
-  return (await image.toByteData(format: ImageByteFormat.png))!.buffer.asUint8List();
+  return (await image.toByteData(format: ImageByteFormat.png))!.buffer
+      .asUint8List();
 }
 
 /// The same icon as an RGB file: the App Store refuses icons with transparency.
@@ -129,16 +133,16 @@ void main() {
         ('xxhdpi', 3.0),
         ('xxxhdpi', 4.0),
       ]) {
-        File('$res/mipmap-$name/ic_launcher.png').writeAsBytesSync(
-          await png((48 * density).round(), corner: .22),
-        );
+        File('$res/mipmap-$name/ic_launcher.png')
+            .writeAsBytesSync(await png((48 * density).round(), corner: .22));
         File('$res/mipmap-$name/ic_launcher_foreground.png').writeAsBytesSync(
           await png((108 * density).round(), background: false, scale: .68),
         );
       }
       File('windows/runner/resources/app_icon.ico').writeAsBytesSync(
         ico({
-          for (final s in [16, 24, 32, 48, 64, 256]) s: await png(s, corner: .2),
+          for (final s in [16, 24, 32, 48, 64, 256])
+            s: await png(s, corner: .2),
         }),
       );
     });

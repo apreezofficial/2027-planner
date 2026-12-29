@@ -255,7 +255,7 @@ class SaveButton extends StatelessWidget {
         foregroundColor: p.onAccent,
         minimumSize: const Size.fromHeight(50),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
-        textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+        textStyle: Theme.of(context).textTheme.titleMedium,
       ),
       child: const Text('Save'),
     );

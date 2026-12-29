@@ -177,7 +177,14 @@ class _MiniMonth extends StatelessWidget {
           },
           child: CustomPaint(
             size: Size.infinite,
-            painter: _MiniMonthPainter(month, counts, store.sunday, today(), p),
+            painter: _MiniMonthPainter(
+              month,
+              counts,
+              store.sunday,
+              today(),
+              p,
+              Theme.of(context).textTheme.bodyMedium!,
+            ),
           ),
         ),
       ),
@@ -186,12 +193,22 @@ class _MiniMonth extends StatelessWidget {
 }
 
 class _MiniMonthPainter extends CustomPainter {
-  _MiniMonthPainter(this.month, this.counts, this.sunday, this.now, this.p);
+  _MiniMonthPainter(
+    this.month,
+    this.counts,
+    this.sunday,
+    this.now,
+    this.p,
+    this.base,
+  );
   final int month;
   final List<int> counts;
   final bool sunday;
   final DateTime now;
   final Palette p;
+
+  /// Carries the platform's font, which a bare TextStyle would not.
+  final TextStyle base;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -255,7 +272,13 @@ class _MiniMonthPainter extends CustomPainter {
     final t = TextPainter(
       text: TextSpan(
         text: s,
-        style: TextStyle(fontSize: size, fontWeight: weight, color: color),
+        style: base.copyWith(
+          fontSize: size,
+          height: 1.2,
+          letterSpacing: 0,
+          fontWeight: weight,
+          color: color,
+        ),
       ),
       textDirection: TextDirection.ltr,
     )..layout();

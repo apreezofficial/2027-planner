@@ -422,10 +422,7 @@ class _Sidebar extends StatelessWidget {
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(14),
                         ),
-                        textStyle: const TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w600,
-                        ),
+                        textStyle: Theme.of(context).textTheme.titleMedium,
                       ),
                     ),
                     const SizedBox(height: 16),

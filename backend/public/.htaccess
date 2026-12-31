@@ -1,0 +1,7 @@
+DirectoryIndex index.php
+<IfModule mod_setenvif.c>
+    SetEnvIf Authorization "(.+)" HTTP_AUTHORIZATION=$1
+</IfModule>
+<Files "validation.php">
+    Require all denied
+</Files>

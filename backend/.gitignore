@@ -1,2 +1,5 @@
 storage/
 .env
+planner-config.php
+config.php
+database/

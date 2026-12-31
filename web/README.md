@@ -20,3 +20,11 @@ Cloud backup is optional. Open Settings → Google account to sign in with Googl
 The server-side route at `/api/planner` forwards the allowed actions to the PHP service using `PLANNER_API_URL` (server-only, no `NEXT_PUBLIC_` variables). Set `PLANNER_WEB_ORIGIN` to the exact web origin for same-origin checks. The proxy keeps the server session in an HttpOnly cookie; it never returns the session token to browser JavaScript. Google OAuth client ID/secret and callback configuration are set on PHP only. Refer to [backend setup](../backend/README.md).
 
 Browser reminders require permission and a page running in the browser; they are not background push notifications.
+
+## Planner UI and data tools
+
+The web editor has custom date (with month jump) and time pickers, a live hue/saturation/brightness/HEX colour mixer, and separate Appearance, Calendar, and Account settings. Year-view dates are directly selectable and month grids show just the necessary weeks.
+
+Use **Data & export** for the complete version-1 JSON backup, separate CSV files for entries/goals/habits, and an ICS calendar file for tasks and events (floating local times). JSON import and cloud restoration offer an explicit preview, merge, replace, or cancel. Custom entry/habit HEX colours are an optional web extension; the original native colour index remains as a fallback. The Flutter app can import the core backup data but does not currently display/preserve the web-only custom item colour on re-export.
+
+No changes to the PHP deployment or Google OAuth configuration are required for the UI update.

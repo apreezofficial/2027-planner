@@ -1,6 +1,6 @@
-export type Entry = {id:string;type:'task'|'event'|'note';date:string;title:string;body?:string;start?:number;end?:number;color?:number;remind?:number;done?:boolean};
+export type Entry = {id:string;type:'task'|'event'|'note';date:string;title:string;body?:string;start?:number;end?:number;color?:number;customColor?:string;remind?:number;done?:boolean};
 export type Goal = {id:string;title:string;month?:number;done?:boolean;steps?:{title:string;done:boolean}[]};
-export type Habit = {id:string;name:string;color?:number;days:number[];log:string[]};
+export type Habit = {id:string;name:string;color?:number;customColor?:string;days:number[];log:string[]};
 export type Settings = {look:'system'|'light'|'dark';accent:number;paper:number;sundayStart:boolean;h24:boolean;view:number};
 export type Data = {app:'planner-2027';version:1;entries:Entry[];goals:Goal[];habits:Habit[];settings:Settings};
 export const initial:Data={app:'planner-2027',version:1,entries:[],goals:[],habits:[],settings:{look:'system',accent:0xffff5a36,paper:0,sundayStart:false,h24:false,view:1}};
@@ -31,12 +31,13 @@ export function validate(x:unknown):Data {
  const d=x as Data; const str=(x:unknown)=>typeof x==='string';const validDate=(x:unknown)=>str(x)&&/^\d{4}-\d{2}-\d{2}$/.test(x as string)&&!isNaN(date(x as string).getTime())&&key(date(x as string))===x&&(x as string)>=first&&(x as string)<=last;
  const num=(x:unknown,min:number,max:number)=>Number.isInteger(x)&&Number(x)>=min&&Number(x)<=max;
  const optional=(x:unknown,f:(v:unknown)=>boolean)=>x==null||f(x);
+ const custom=(x:unknown)=>typeof x==="string"&&/^#[a-fA-F0-9]{6}$/.test(x);
  const bool=(x:unknown)=>typeof x==='boolean';const color=(x:unknown)=>num(x,0,5);
  const unique=(a:{id:string}[])=>new Set(a.map(i=>i.id)).size===a.length;
  if(d.app!=='planner-2027'||d.version!==1||!Array.isArray(d.entries)||!Array.isArray(d.goals)||!Array.isArray(d.habits)||!d.settings)fail();
- if(!d.entries.every(e=>e&&str(e.id)&&str(e.title)&&validDate(e.date)&&['task','event','note'].includes(e.type)&&optional(e.body,str)&&optional(e.start,v=>num(v,0,1439))&&optional(e.end,v=>num(v,0,1440))&&optional(e.remind,v=>num(v,0,10080))&&optional(e.color,color)&&optional(e.done,bool)))fail();
+ if(!d.entries.every(e=>e&&str(e.id)&&str(e.title)&&validDate(e.date)&&['task','event','note'].includes(e.type)&&optional(e.body,str)&&optional(e.start,v=>num(v,0,1439))&&optional(e.end,v=>num(v,0,1440))&&optional(e.remind,v=>num(v,0,10080))&&optional(e.color,color)&&optional(e.customColor,custom)&&optional(e.done,bool)))fail();
  if(!d.goals.every(g=>g&&str(g.id)&&str(g.title)&&optional(g.month,v=>num(v,1,12))&&optional(g.done,bool)&&optional(g.steps,v=>Array.isArray(v)&&v.every(s=>s&&str(s.title)&&optional(s.done,bool)))))fail();
- if(!d.habits.every(h=>h&&str(h.id)&&str(h.name)&&optional(h.color,color)&&Array.isArray(h.days)&&h.days.length&&h.days.every(v=>num(v,1,7))&&Array.isArray(h.log)&&h.log.every(validDate)))fail();
+ if(!d.habits.every(h=>h&&str(h.id)&&str(h.name)&&optional(h.color,color)&&optional(h.customColor,custom)&&Array.isArray(h.days)&&h.days.length&&h.days.every(v=>num(v,1,7))&&Array.isArray(h.log)&&h.log.every(validDate)))fail();
  if(!unique(d.entries)||!unique(d.goals)||!unique(d.habits))fail();
  const s={...initial.settings,...d.settings};if(!['system','light','dark'].includes(s.look)||!num(s.paper,0,5)||!num(s.accent,0,4294967295)||!num(s.view,0,3)||!bool(s.sundayStart)||!bool(s.h24))fail();
  return {...d,settings:s,habits:d.habits.map(h=>({...h,log:[...new Set(h.log)],days:[...new Set(h.days)]}))};

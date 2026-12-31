@@ -67,3 +67,7 @@ flutter test
 ## Keyboard
 
 `1`–`6` switch view, `←` `→` move, `T` today, `N` new, `Ctrl F` search.
+
+## Web
+
+The Next.js web version lives in [`web/`](web/README.md). The optional vanilla PHP backup API is in [`backend/`](backend/README.md). Both are independent of the existing Flutter app.

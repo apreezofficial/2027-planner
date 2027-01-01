@@ -36,11 +36,13 @@ export function describe(data:Data,now:Date,today:string,limit=6500){
    const past=Array.from({length:14},(_,i)=>add(today,-i)).filter(d=>h.days.includes(dow(d)));
    return '- '+short(h.name)+' ('+weekdays(h.days)+'): '+past.filter(d=>h.log.includes(d)).length+' of last '+past.length+', streak '+streak(h,today);
   })),
+  ...(every.length?['WHOLE SCHEDULE','all | every calendar entry, past and future ('+every.length+') | to clear everything, use remove once with the ref all']:[]),
   ...section('ROUTINES',repeats.sort((a,b)=>(a[0].start??-1)-(b[0].start??-1)).slice(0,40).map(routine)),
   ...section('LATE TASKS',sorted.filter(e=>e.type==='task'&&!e.done&&e.date<today).slice(-15).map(line)),
   ...section('NEXT 14 DAYS',sorted.filter(e=>e.date>=today&&e.date<=soon).slice(0,70).map(line)),
   ...section('LATER',sorted.filter(e=>e.date>soon).slice(0,20).map(line)),
  ];
+ refs.set('all',every.map(e=>e.id));
  let text='';
  for(const l of lines){if(size(text+l)+1>limit)break;text+=l+'\n'}
  return {text,refs};
@@ -59,7 +61,8 @@ export function check(raw:unknown[],data:Data,refs:Map<string,string[]>,today:st
   if(!value||typeof value!=='object')return [];
   const c=value as Record<string,unknown>,title=text(c.title),weekly=dayList(c.days);
   const ids=(typeof c.ref==='string'&&refs.get(c.ref))||[],found=data.entries.filter(e=>ids.includes(e.id)),existing=found[0];
-  if(c.kind==='remove')return existing?[{kind:'remove',ids:found.map(e=>e.id),title:existing.title}]:[];
+  if(c.kind==='remove')return existing?[{kind:'remove',ids:found.map(e=>e.id),title:c.ref==='all'?'Whole schedule':existing.title}]:[];
+  if(c.ref==='all')return [];
   if(c.kind==='done')return found.length===1&&existing?.type==='task'&&!existing.done?[{kind:'done',id:existing.id,title:existing.title}]:[];
   let start=minutes(c.start),end=minutes(c.end);
   if(start===1440)start=undefined;

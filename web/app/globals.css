@@ -200,3 +200,4 @@
 .plan-thread hr{width:100%;border:0;border-top:1px solid var(--line);margin:4px 0}.plan-earlier{align-self:center;flex:none;display:flex;align-items:center;gap:6px}.plan-actions .quiet-button{display:flex;align-items:center;gap:5px}
 .reset{width:100%;justify-content:center;margin-top:4px}.reset:disabled{opacity:.45}
 .dialog>.data-summary{flex:none}
+.plan-retry{display:grid;gap:10px;justify-items:start}.plan-retry p{margin:0}.plan-retry .secondary{display:flex;align-items:center;gap:7px}

@@ -102,23 +102,39 @@ test('only the owner can test or remove a device, and only real push services ar
  for(const endpoint of ['http://127.0.0.1:1/x','https://example.com/x','https://fcm.googleapis.com.evil.test/x','https://fcm.googleapis.com@evil.test/x'])
   assert.equal((await save({...d,endpoint},[])).status,422,endpoint);
 });
-test('planning goes to Groq, falls back when busy, and stops at the daily limit',async()=>{
- const answer={reply:'Start small.',changes:[{kind:'habit',title:'Read'}]};
- const ok={status:200,body:{choices:[{message:{content:JSON.stringify(answer)}}]}};
- const body={context:'Today: 2027-01-01',messages:[{role:'user',content:'Help me read more'}]};
- const ask=()=>call('plan',{method:'POST',body});
- let a={...ok};groq=[a];
- assert.deepEqual((await ask()).body,answer);
- assert.equal(a.seen.headers.authorization,'Bearer test-key');
- assert.equal(a.seen.body.model,'openai/gpt-oss-120b');
- assert.match(a.seen.body.messages[0].content,/Today: 2027-01-01/);
- const busy={status:429,headers:{'retry-after':'7'}};a={...ok};groq=[{...busy},a];
- assert.equal((await ask()).status,200);assert.equal(a.seen.body.model,'openai/gpt-oss-20b');
- groq=[{...busy},{...busy}];
- const waited=await ask();assert.equal(waited.status,429);assert.match(waited.body.error,/7 seconds/);
- groq=[{status:200,body:{choices:[{message:{content:'{"reply":'}}]}}];
- assert.equal((await ask()).status,502);
- groq=[];assert.equal((await ask()).status,429);
+test('planning goes to Groq and recovers from limits and cut-off answers',async()=>{
+ const reply={reply:'Start small.',entries:[{type:'event',title:'Gym',date:'2027-01-01',start:'06:00',end:'07:00',days:[1],until:null,remind:null}],habits:[{title:'Read',days:[1]}],goals:[],edits:[{ref:'r1',action:'remove',date:null,start:null,end:null}]};
+ const answer=content=>({status:200,body:{choices:[{message:{content}}]}}),good=()=>answer(JSON.stringify(reply));
+ const body={context:'Today: 2027-01-01',messages:[{role:'user',content:'My schedule. '.repeat(400)}]};
+ const ask=()=>call('plan',{method:'POST',body}),models=all=>all.map(a=>a.seen.body.model.split('-').at(-1));
+ const reset=()=>fs.rmSync(path.join(db,'ai_usage'),{recursive:true,force:true});
+
+ let steps=groq=[good()];groq=[...steps];
+ const first=await ask();
+ assert.deepEqual(first.body.changes.map(c=>[c.kind,c.title??c.ref]),[['habit','Read'],['entry','Gym'],['remove','r1']]);
+ const sent=steps[0].seen;
+ assert.equal(sent.headers.authorization,'Bearer test-key');
+ assert.match(sent.body.messages[0].content,/Today: 2027-01-01/);
+ assert.equal(sent.body.messages[1].content,body.messages[0].content);
+ assert.ok(sent.body.max_completion_tokens>=2500);
+ const size=JSON.stringify(sent.body.messages).length+JSON.stringify(sent.body.response_format).length;
+ assert.ok(size/3.8+sent.body.max_completion_tokens<8100,'fits the free per-minute limit');
+
+ // Strict mode accepts only schemas where every field is required.
+ (function strict(s){if(s.type==='object'){assert.equal(s.additionalProperties,false);assert.deepEqual(s.required,Object.keys(s.properties));Object.values(s.properties).forEach(strict)}if(s.items)strict(s.items)})(sent.body.response_format.json_schema.schema);
+
+ const busy=n=>({status:429,headers:{'retry-after':String(n)}});
+ steps=[busy(1),good()];groq=[...steps];
+ assert.equal((await ask()).status,200);assert.deepEqual(models(steps),['120b','120b'],'a short wait keeps the strong model');
+ steps=[busy(50),good()];groq=[...steps];
+ assert.equal((await ask()).status,200);assert.deepEqual(models(steps),['120b','20b']);
+ reset();steps=[answer('{"reply":"cut'),good()];groq=[...steps];
+ assert.equal((await ask()).status,200);assert.equal(steps[1].seen.body.reasoning_effort,'low');
+ groq=[busy(50),busy(40)];
+ const waited=await ask();assert.equal(waited.status,429);assert.match(waited.body.error,/40 seconds/);
+ groq=[answer('nope'),answer('nope')];assert.equal((await ask()).status,502);
+ reset();for(let i=0;i<4;i++){groq=[good()];assert.equal((await ask()).status,200)}
+ groq=[];assert.equal((await ask()).status,429,'daily limit');
 });
 test('cron finds the private settings file and cannot be opened from the web',async()=>{
  assert.equal((await fetch(api+'/cron.php')).status,404);

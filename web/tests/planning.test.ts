@@ -115,3 +115,14 @@ test('any answer can be reverted later, in any order, without touching the rest'
 test('a new chat does not send the earlier one',()=>{
  assert.deepEqual(history([{role:'user',text:'old'},{role:'assistant',text:'old'},{role:'new',text:''},{role:'user',text:'hi'}]),[{role:'user',content:'hi'}]);
 });
+
+test('the whole schedule can be cleared at once, and brought back',()=>{
+ const {text,refs}=describe(data,new Date(),'2027-01-01');
+ assert.ok(text.includes('\nall | every calendar entry'));
+ const changes=check([{kind:'remove',ref:'all'},{kind:'move',ref:'all',start:'06:00'}],data,refs,'2027-01-01');
+ assert.equal(changes.length,1);assert.equal(summary(changes[0],true).title,'Whole schedule');
+ const cleared=apply(data,changes);
+ assert.equal(cleared.data.entries.length,0);assert.deepEqual(cleared.data.goals,data.goals);
+ assert.equal(revert(cleared.data,cleared.undo).data.entries.length,data.entries.length);
+ assert.ok(!describe(cleared.data,new Date(),'2027-01-01').text.includes('WHOLE SCHEDULE'));
+});

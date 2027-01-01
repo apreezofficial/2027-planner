@@ -1,0 +1,66 @@
+'use client';
+import {useEffect,useRef,useState,type Dispatch,type FormEvent,type ReactNode,type SetStateAction} from 'react';
+import {ArrowUp,Check,RotateCcw} from 'lucide-react';
+import {today,type Data} from './model.ts';
+import {apply,check,describe,history,revert,summary,type Message} from './planning.ts';
+
+const chatKey='planner-2027-chat-v1';
+const starters=['Plan my week','Build me a routine','Break down a goal','What am I falling behind on?'];
+
+export function Plan({data,setData,account,signIn,onExpired,onAdded}:{data:Data;setData:Dispatch<SetStateAction<Data>>;account:string|null;signIn:ReactNode;onExpired:()=>void;onAdded:(changed:Data)=>void}){
+ const [messages,setMessages]=useState<Message[]>([]),[draft,setDraft]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState('');
+ const loaded=useRef(''),end=useRef<HTMLDivElement>(null);
+ // Kept per account, so one person's chat never shows for the next on a shared browser.
+ const key=account?chatKey+':'+account:'';
+ useEffect(()=>{let saved:Message[]=[];if(key)try{saved=JSON.parse(localStorage.getItem(key)??'[]')}catch{/* Start fresh. */}loaded.current='';setMessages(Array.isArray(saved)?saved:[]);setError('')},[key]);
+ useEffect(()=>{if(!key)return;if(loaded.current!==key){loaded.current=key;return}try{localStorage.setItem(key,JSON.stringify(messages.slice(-40)))}catch{/* The chat still works unsaved. */}},[key,messages]);
+ useEffect(()=>{end.current?.scrollIntoView({block:'end'})},[messages,busy]);
+
+ async function send(text:string){
+  text=text.trim().slice(0,2000);if(!text||busy)return;
+  const next:Message[]=[...messages,{role:'user',text}];
+  setMessages(next);setDraft('');setError('');setBusy(true);
+  try{
+   const now=today(),{text:context,refs}=describe(data,new Date(),now);
+   const response=await fetch('/api/planner?action=plan',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({context,messages:history(next)})});
+   const body=await response.json().catch(()=>null);
+   if(response.status===401){onExpired();throw Error('Your session ended. Sign in again.')}
+   if(!response.ok||typeof body?.reply!=='string')throw Error(body?.error??'The AI couldn’t be reached. Try again.');
+   setMessages([...next,{role:'assistant',text:body.reply,changes:check(body.changes??[],data,refs,now)}]);
+  }catch(e){
+   setMessages(messages);setDraft(text);
+   setError(!navigator.onLine?'You’re offline.':e instanceof Error?e.message:'The AI couldn’t be reached. Try again.');
+  }finally{setBusy(false)}
+ }
+ const edit=(i:number,patch:Partial<Message>)=>setMessages(all=>all.map((m,j)=>j===i?{...m,...patch}:m));
+ function accept(i:number){
+  const m=messages[i],chosen=(m.changes??[]).filter((_,j)=>!m.skipped?.includes(j));
+  const result=apply(data,chosen);setData(result.data);edit(i,{applied:true,undo:result.undo});onAdded(result.data);
+ }
+ function undo(i:number){const u=messages[i].undo;if(u)setData(d=>revert(d,u));edit(i,{applied:false,undo:undefined})}
+ const submit=(e:FormEvent)=>{e.preventDefault();void send(draft)};
+
+ if(!account)return <section className="surface plan-gate"><h2>Plan with AI</h2>{signIn}</section>;
+ return <div className="plan">
+  <div className="plan-thread" role="log" aria-live="polite">
+   {!messages.length&&<div className="plan-start"><h2>What are we planning?</h2><div>{starters.map(s=><button key={s} className="secondary" onClick={()=>send(s)}>{s}</button>)}</div></div>}
+   {messages.map((m,i)=><div key={i} className={'plan-message '+m.role}>
+    <p>{m.text}</p>
+    {!!m.changes?.length&&<div className="plan-changes">
+     {m.changes.map((c,j)=>{const s=summary(c,data.settings.h24),on=!m.skipped?.includes(j);return <button key={j} type="button" role="checkbox" aria-checked={on} disabled={m.applied} onClick={()=>edit(i,{skipped:on?[...(m.skipped??[]),j]:m.skipped?.filter(n=>n!==j)})}>
+      <span className={'check '+(on?'checked':'')}>{on&&<Check size={13}/>}</span><span><strong>{s.title}</strong><small>{s.detail}</small></span>
+     </button>})}
+     <div className="plan-actions">{m.applied?<><span><Check size={15}/> Added</span>{m.undo&&<button className="quiet-button" onClick={()=>undo(i)}>Undo</button>}</>:<button className="primary" disabled={m.skipped?.length===m.changes.length} onClick={()=>accept(i)}>Add to planner</button>}</div>
+    </div>}
+   </div>)}
+   {busy&&<div className="plan-message assistant thinking" aria-label="Thinking"><i/><i/><i/></div>}
+   {error&&<p className="sign-in-error" role="alert">{error}</p>}
+   <div ref={end}/>
+  </div>
+  <form className="plan-composer" onSubmit={submit}>
+   <textarea rows={1} value={draft} maxLength={2000} placeholder="Talk through your plans…" aria-label="Message" onChange={e=>setDraft(e.target.value)} onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.nativeEvent.isComposing){e.preventDefault();void send(draft)}}}/>
+   <button className="primary" aria-label="Send" disabled={busy||!draft.trim()}><ArrowUp size={19}/></button>
+  </form>
+  <div className="plan-note"><span>Your message and a summary of your planner go to Groq.</span>{messages.length>0&&<button className="quiet-button" onClick={()=>{setMessages([]);setError('')}}><RotateCcw size={12}/> New chat</button>}</div>
+ </div>;
+}

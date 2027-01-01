@@ -6,7 +6,7 @@ export type Data = {app:'planner-2027';version:1;entries:Entry[];goals:Goal[];ha
 export const initial:Data={app:'planner-2027',version:1,entries:[],goals:[],habits:[],settings:{look:'system',accent:0xffff5a36,paper:0,sundayStart:false,h24:false,view:1}};
 export const months=Array.from({length:12},(_,i)=>new Date(2027,i,1).toLocaleDateString('en',{month:'long'}));
 export const days=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
-export const views=['Year','Month','Week','Day','Goals','Habits'] as const;
+export const views=['Year','Month','Week','Day','Goals','Habits','Plan'] as const;
 export const id=()=>crypto.randomUUID();
 export const key=(d:Date)=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');
 export const date=(s:string)=>new Date(s+'T12:00:00');

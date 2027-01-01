@@ -19,7 +19,13 @@ Cloud backup is optional. Open Settings → Google account to sign in with Googl
 
 The server-side route at `/api/planner` forwards the allowed actions to the PHP service using `PLANNER_API_URL` (server-only, no `NEXT_PUBLIC_` variables). Set `PLANNER_WEB_ORIGIN` to the exact web origin for same-origin checks. The proxy keeps the server session in an HttpOnly cookie; it never returns the session token to browser JavaScript. Google OAuth client ID/secret and callback configuration are set on PHP only. Refer to [backend setup](../backend/README.md).
 
-Browser reminders require permission and a page running in the browser; they are not background push notifications.
+## Notifications
+
+Signed-in browsers get reminders by web push, even when the planner is closed. The PHP cron job sends them; see [backend setup](../backend/README.md). Without an account they show only while the planner is open. iPhones need the planner added to the Home Screen first (iOS 16.4 or newer).
+
+## AI planning
+
+Plan (key `7`) talks through days, routines and goals using the Groq API, then suggests items you can tick and add. Nothing is saved until you accept, and it can be undone. Your messages and a summary of your planner (titles, dates, goals and habits, not note text) go to Groq. It needs a signed-in account; the key stays on PHP.
 
 ## Planner UI and data tools
 

@@ -18,7 +18,7 @@ A digital planner for 2027. One Flutter app for iPhone, Android and Windows.
 | --- | --- |
 | iPhone | Built and run in the iOS Simulator. Not tried on a real iPhone, not on the App Store |
 | Android | Test APK built and run on an Android 16 emulator. Not tried on a real phone, no download yet |
-| Windows | Build workflow set up. No EXE has been built yet |
+| Windows | EXE built on GitHub (Actions tab, sign-in needed). Not opened on a Windows PC yet |
 
 ## Run it
 

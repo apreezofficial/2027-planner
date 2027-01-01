@@ -8,4 +8,6 @@ return [
     'GOOGLE_CLIENT_ID' => '',
     'GOOGLE_CLIENT_SECRET' => '',
     'GOOGLE_REDIRECT_URI' => 'http://localhost:8000/callback.php',
+    'GROQ_API_KEY' => '', // console.groq.com/keys
+    'AI_DAILY_LIMIT' => '40', // planning messages per account per day
 ];

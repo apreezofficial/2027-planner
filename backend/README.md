@@ -19,6 +19,31 @@ PHP 8.2+ (64-bit), with the cURL extension and trusted CA certificates. No Compo
 | `GOOGLE_CLIENT_ID` | Google Web OAuth client ID |
 | `GOOGLE_CLIENT_SECRET` | Google Web OAuth client secret (PHP only) |
 | `GOOGLE_REDIRECT_URI` | Exact API callback URL registered in Google Cloud |
+| `GROQ_API_KEY` | Groq key for AI planning, from console.groq.com/keys (PHP only) |
+| `AI_DAILY_LIMIT` | Planning messages per account per day, default 40 |
+| `GROQ_MODEL` | Optional. Default `openai/gpt-oss-120b`; `openai/gpt-oss-20b` steps in when it is busy |
+
+## Updating on cPanel
+
+1. Pull the latest code. If your API folder is a copy of `backend/public/`, copy it again: `push.php`, `ai.php` and `cron.php` are new.
+2. Add `GROQ_API_KEY` to your private `planner-config.php`. Never commit it.
+3. In cPanel → Cron Jobs, add a job that runs every minute (`* * * * *`), using your own path and the same PHP version as the site (8.2 or newer):
+
+   ```sh
+   /opt/cpanel/ea-php82/root/usr/bin/php /home/USER/public_html/API_FOLDER/cron.php
+   ```
+
+   It prints nothing when all is well. Cron reads `planner-config.php`, not variables set in `.htaccess`, so keep every setting in that file.
+4. In the planner, open Settings → Calendar → Notifications and press Test. Within a minute or two it should say "On, even when the planner is closed."
+
+Notification keys are created automatically in the private database. Keep that folder: without it, devices have to subscribe again.
+
+## Tests
+
+```sh
+php backend/tests/encryption.php
+node --test backend/tests/
+```
 
 ### Local development
 
@@ -41,6 +66,8 @@ Records live in private JSON collections with HMAC-derived filenames and atomic 
 - `users/` — accounts keyed by stable Google subject, not mutable email.
 - `planners/` — one version-1 planner snapshot per account (2 MB limit).
 - `sessions/` — opaque 30-day session records; raw tokens never stored.
+- `devices/` — browsers that get notifications, with their upcoming reminder titles and times.
+- `ai_usage/`, `system/` — daily planning counts, notification keys and the last cron run.
 - `oauth_states/`, `oauth_codes/` — short-lived, one-use OAuth transactions (claimed atomically before consumption).
 
 The database is plain JSON, **not encrypted at rest**. Back up user and planner collections securely. Use HTTPS in production and host-level rate limits and filesystem/storage quotas. PHP opportunistically removes expired records; for large deployments, arrange a scheduled cleanup of expired session/transaction files (do not remove user or planner records). The file database is intended for a single PHP host with a persistent local filesystem; use a shared database if horizontally scaling to multiple hosts.
@@ -58,6 +85,9 @@ All endpoints use `index.php?action=...` except the Google callback:
 | POST | logout | Session bearer (revokes session) |
 | GET | planner | Session bearer |
 | PUT | planner | Session bearer + validated planner JSON |
+| GET, PUT | push | Session bearer; notification key, or this device's reminders |
+| POST | push-test, push-remove | Session bearer; own devices only |
+| POST | plan | Session bearer; planning chat through Groq |
 
 The server exchanges Google's authorization code and retrieves the account directly from Google's UserInfo endpoint. Google tokens never reach the browser or get stored. A fragment carries only a short-lived, browser-bound exchange code to the web app, which redeems it through Next.js. The proxy keeps the resulting session in an HttpOnly SameSite=Lax cookie. The backend never trusts an email or user ID provided by the client.
 

@@ -2,9 +2,11 @@ import { NextRequest, NextResponse } from 'next/server';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
+export const maxDuration = 60; // The AI needs longer than a normal request.
 const cookie = 'planner_session';
 const maxAge = 30 * 24 * 60 * 60;
-const methods: Record<string, string[]> = { start:['POST'], exchange:['POST'], me:['GET'], logout:['POST'], planner:['GET','PUT'] };
+const methods: Record<string, string[]> = { start:['POST'], exchange:['POST'], me:['GET'], logout:['POST'], planner:['GET','PUT'], push:['GET','PUT'], 'push-remove':['POST'], 'push-test':['POST'], plan:['POST'] };
+const limits: Record<string, number> = { planner:2097152, push:262144, plan:65536 };
 const validToken = (value:unknown):value is string => typeof value==='string' && /^[a-f0-9]{64}$/.test(value);
 const reply = (body:unknown,status=200) => NextResponse.json(body,{status,headers:{'Cache-Control':'no-store'}});
 function clear(response:NextResponse){response.cookies.set(cookie,'',{httpOnly:true,secure:process.env.NODE_ENV==='production',sameSite:'lax',path:'/',maxAge:0});return response;}
@@ -27,7 +29,7 @@ async function handle(req:NextRequest){
     endpoint.searchParams.set('action',action);
   }catch{return reply({error:'Planner API configuration invalid'},503)}
   const session=req.cookies.get(cookie)?.value;
-  const needsAuth=['me','logout','planner'].includes(action);
+  const needsAuth=!['start','exchange'].includes(action);
   if(needsAuth&&!validToken(session)){
     if(action==='logout')return clear(reply({signedOut:true}));
     return clear(reply({error:'Sign in with Google first'},401));
@@ -36,7 +38,7 @@ async function handle(req:NextRequest){
   if(needsAuth)headers.Authorization='Bearer '+session;
   let body:string|undefined;
   if(req.method!=='GET'&&action!=='logout'){
-    const limit=action==='planner'?2097152:4096;
+    const limit=limits[action]??4096;
     if(Number(req.headers.get('content-length'))>limit)return reply({error:'Request too large'},413);
     const reader=req.body?.getReader();
     if(!reader)return reply({error:'Missing body'},400);
@@ -45,7 +47,7 @@ async function handle(req:NextRequest){
     headers['Content-Type']='application/json';
   }
   try{
-    const upstream=await fetch(endpoint,{method:req.method,headers,body,cache:'no-store',redirect:'error',signal:AbortSignal.timeout(22000)});
+    const upstream=await fetch(endpoint,{method:req.method,headers,body,cache:'no-store',redirect:'error',signal:AbortSignal.timeout(action==='plan'?57000:22000)});
     const payload=await upstream.json();
     if(action==='exchange'&&upstream.ok){
       if(!validToken(payload.session)||!payload.user)return reply({error:'Invalid sign-in response'},502);

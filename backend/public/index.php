@@ -4,6 +4,8 @@ declare(strict_types=1);
 ini_set('display_errors', '0');
 define('PLANNER_BOOTSTRAP', true);
 require __DIR__ . '/validation.php';
+require __DIR__ . '/push.php';
+require __DIR__ . '/ai.php';
 
 header('Cache-Control: no-store');
 header('X-Content-Type-Options: nosniff');
@@ -19,6 +21,8 @@ function config(string $key, string $default = ''): string {
     static $private = null;
     if ($private === null) {
         $file = getenv('PLANNER_CONFIG_FILE') ?: dirname(($_SERVER['DOCUMENT_ROOT'] ?? '') ?: __DIR__) . '/planner-config.php';
+        // Cron has no document root, so look upwards for the same file.
+        for ($dir = __DIR__; defined('PLANNER_CRON') && !is_file($file) && $dir !== dirname($dir); $dir = dirname($dir)) $file = dirname($dir) . '/planner-config.php';
         $private = is_file($file) ? require $file : [];
         if (!is_array($private)) $private = [];
     }
@@ -51,7 +55,7 @@ final class FileDatabase {
         if ($dir === '' || !str_starts_with($dir, DIRECTORY_SEPARATOR)) respond(503, ['error' => 'Private database path required']);
         if (!is_dir($dir) && !@mkdir($dir, 0700, true) && !is_dir($dir)) respond(503, ['error' => 'Storage unavailable']);
         $resolved = realpath($dir);
-        $docroot = realpath($_SERVER['DOCUMENT_ROOT'] ?? __DIR__);
+        $docroot = realpath(($_SERVER['DOCUMENT_ROOT'] ?? '') ?: __DIR__);
         $public = realpath(__DIR__);
         if ($resolved === false || $docroot === false || $public === false ||
             $resolved === $docroot || str_starts_with($resolved, $docroot . DIRECTORY_SEPARATOR) ||
@@ -61,7 +65,7 @@ final class FileDatabase {
         $this->root = $resolved;
     }
     private function folder(string $table): string {
-        if (!in_array($table, ['users', 'planners', 'sessions', 'oauth_states', 'oauth_codes'], true)) throw new LogicException('Invalid table');
+        if (!in_array($table, ['users', 'planners', 'sessions', 'oauth_states', 'oauth_codes', 'devices', 'ai_usage', 'system'], true)) throw new LogicException('Invalid table');
         $dir = $this->root . DIRECTORY_SEPARATOR . $table;
         if (!is_dir($dir) && !@mkdir($dir, 0700, true) && !is_dir($dir)) respond(503, ['error' => 'Storage unavailable']);
         return $dir;
@@ -90,6 +94,25 @@ final class FileDatabase {
             @unlink($tmp);
             respond(500, ['error' => 'Could not save record']);
         }
+    }
+    /** Read, change and save one record while holding its lock. Returning null saves nothing. */
+    public function update(string $table, string $key, callable $change): ?array {
+        $lock = @fopen($this->path($table, $key) . '.lock', 'c');
+        if ($lock === false || !flock($lock, LOCK_EX)) respond(500, ['error' => 'Could not save record']);
+        try {
+            $before = $this->read($table, $key);
+            $after = $change($before);
+            if ($after !== null && $after !== $before) $this->write($table, $key, $after);
+            return $after;
+        } finally { fclose($lock); }
+    }
+    public function all(string $table): array {
+        $records = [];
+        foreach (glob($this->folder($table) . DIRECTORY_SEPARATOR . '*.json') ?: [] as $file) {
+            $record = json_decode((string)@file_get_contents($file), true);
+            if (is_array($record)) $records[] = $record;
+        }
+        return $records;
     }
     public function delete(string $table, string $key): void { $path = $this->path($table, $key); if (is_file($path) && !@unlink($path)) respond(500, ['error' => 'Could not delete record']); }
     // Atomic rename claims a one-time record; concurrent callbacks cannot redeem it twice.
@@ -169,6 +192,15 @@ $secret = config('PLANNER_SERVER_SECRET');
 if (strlen($secret) < 32) respond(503, ['error' => 'Server configuration required']);
 $db = new FileDatabase($secret);
 if (random_int(1, 50) === 1) $db->cleanup();
+
+if (defined('PLANNER_CRON')) {
+    $running = fopen(sys_get_temp_dir() . '/planner-cron-' . hash('sha256', $secret) . '.lock', 'c');
+    if ($running === false || !flock($running, LOCK_EX | LOCK_NB)) exit;
+    $result = sendDueReminders($db);
+    // cPanel emails whatever cron prints, so stay quiet unless something failed.
+    if ($result['failed'] > 0) echo 'Reminders not delivered: ' . $result['failed'] . PHP_EOL;
+    exit;
+}
 
 $action = defined('PLANNER_CALLBACK') ? 'callback' : ($_GET['action'] ?? 'planner');
 $web = config('PLANNER_WEB_URL', 'http://localhost:3000/');
@@ -257,6 +289,31 @@ try {
                 respond(200, ['saved' => true]);
             }
             header('Allow: GET, PUT'); respond(405, ['error' => 'Method not allowed']);
+        case 'push':
+            $user = requireSession($db, authToken());
+            $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
+            if ($method === 'PUT') saveDevice($db, $user, jsonInput(262144));
+            elseif ($method !== 'GET') { header('Allow: GET, PUT'); respond(405, ['error' => 'Method not allowed']); }
+            $cron = $db->read('system', 'cron');
+            respond(200, ['key' => base64url(rawPublicKey(vapidKey($db))), 'running' => $cron !== null && $cron['at'] > time() - 900]);
+        case 'push-remove':
+            requireMethod('POST');
+            $user = requireSession($db, authToken());
+            $endpoint = jsonInput()['endpoint'] ?? null;
+            if (is_string($endpoint) && ($db->read('devices', $endpoint)['user'] ?? null) === $user['id']) $db->delete('devices', $endpoint);
+            respond(200, ['removed' => true]);
+        case 'push-test':
+            requireMethod('POST');
+            $user = requireSession($db, authToken());
+            $device = $db->read('devices', (string)(jsonInput()['endpoint'] ?? ''));
+            if (!$device || $device['user'] !== $user['id']) respond(404, ['error' => 'Turn on notifications first']);
+            $status = sendPush($db, $device, ['title' => '2027 Planner', 'body' => 'Notifications are working.', 'tag' => 'test', 'date' => null]);
+            if (!delivered($status)) respond(502, ['error' => 'The push service refused it (' . $status . ')']);
+            respond(200, ['sent' => true]);
+        case 'plan':
+            requireMethod('POST');
+            $user = requireSession($db, authToken());
+            planChat($db, $user, jsonInput(65536));
         default: respond(404, ['error' => 'Unknown endpoint']);
     }
 } catch (Throwable $e) {

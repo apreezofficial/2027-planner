@@ -2,8 +2,11 @@ import {add,clock,date,days,dow,first,id,last,months,pretty,progress,streak,type
 
 /** A suggestion that has been checked and can be applied as it is. */
 export type Change={kind:'entry';item:Omit<Entry,'id'|'date'>;dates:string[]}|{kind:'habit';item:Habit}|{kind:'goal';item:Goal}|{kind:'move';id:string;title:string;date:string;start?:number;end?:number}|{kind:'done';id:string;title:string}|{kind:'retime';ids:string[];title:string;start:number;end?:number}|{kind:'remove';ids:string[];title:string};
-export type Undo={added:string[];before:Entry[]};
-export type Message={role:'user'|'assistant';text:string;changes?:Change[];skipped?:number[];undo?:Undo;applied?:boolean};
+type Slot=Pick<Entry,'id'|'date'|'start'|'end'|'remind'>;
+/** What one accepted answer changed. `at` orders the answers by when they were accepted. */
+export type Undo={at:number;added:string[];moved:Slot[];done:string[];removed:Entry[]};
+/** A 'new' message marks where a new chat starts; the ones before it can still be reverted. */
+export type Message={role:'user'|'assistant'|'new';text:string;changes?:Change[];skipped?:number[];undo?:Undo;applied?:boolean};
 
 const short=(s:string,n=80)=>{const t=s.replace(/\s+/g,' ').trim();return t.length>n?t.slice(0,n-1)+'…':t};
 const time=(n:number)=>clock(n,true);
@@ -94,29 +97,55 @@ export function check(raw:unknown[],data:Data,refs:Map<string,string[]>,today:st
  });
 }
 
-export function apply(data:Data,changes:Change[]):{data:Data;undo:Undo}{
- const undo:Undo={added:[],before:[]};
+const slot=({id,date,start,end,remind}:Slot):Slot=>({id,date,start,end,remind});
+export function apply(data:Data,changes:Change[],at=Date.now()):{data:Data;undo:Undo}{
+ const undo:Undo={at,added:[],moved:[],done:[],removed:[]},moved=new Set<string>();
  const next={...data,entries:[...data.entries],goals:[...data.goals],habits:[...data.habits]};
+ const move=(e:Entry)=>{if(!moved.has(e.id)){moved.add(e.id);undo.moved.push(slot(e))}};
  for(const c of changes){
   if(c.kind==='entry')for(const d of c.dates){const e={...c.item,id:id(),date:d};next.entries.push(e);undo.added.push(e.id)}
   else if(c.kind==='habit'){next.habits.push(c.item);undo.added.push(c.item.id)}
   else if(c.kind==='goal'){next.goals.push(c.item);undo.added.push(c.item.id)}
-  else if(c.kind==='remove'||c.kind==='retime'){
-   const ids=new Set(c.ids),saved=new Set(undo.before.map(e=>e.id));
-   undo.before.push(...next.entries.filter(e=>ids.has(e.id)&&!saved.has(e.id)));
-   next.entries=c.kind==='remove'?next.entries.filter(e=>!ids.has(e.id)):next.entries.map(e=>ids.has(e.id)?{...e,start:c.start,end:c.end}:e);
-  }else{
-   const i=next.entries.findIndex(e=>e.id===c.id);if(i<0)continue;
-   if(!undo.before.some(e=>e.id===c.id))undo.before.push(next.entries[i]);
-   next.entries[i]=c.kind==='done'?{...next.entries[i],done:true}:{...next.entries[i],date:c.date,start:c.start,end:c.end,remind:c.start==null?undefined:next.entries[i].remind};
-  }
+  else if(c.kind==='remove'){const ids=new Set(c.ids);undo.removed.push(...next.entries.filter(e=>ids.has(e.id)));next.entries=next.entries.filter(e=>!ids.has(e.id))}
+  else if(c.kind==='retime'){const ids=new Set(c.ids);next.entries=next.entries.map(e=>{if(!ids.has(e.id))return e;move(e);return {...e,start:c.start,end:c.end}})}
+  else next.entries=next.entries.map(e=>{
+   if(e.id!==c.id)return e;
+   if(c.kind==='done'){if(!e.done)undo.done.push(e.id);return {...e,done:true}}
+   move(e);return {...e,date:c.date,start:c.start,end:c.end,remind:c.start==null?undefined:e.remind};
+  });
  }
  return {data:next,undo};
 }
-export function revert(data:Data,undo:Undo):Data{
- const added=new Set(undo.added),before=new Map(undo.before.map(e=>[e.id,e])),here=new Set(data.entries.map(e=>e.id));
- const keep=(x:{id:string})=>!added.has(x.id);
- return {...data,entries:[...data.entries.filter(keep).map(e=>before.get(e.id)??e),...undo.before.filter(e=>!here.has(e.id))],goals:data.goals.filter(keep),habits:data.habits.filter(keep)};
+/**
+ * Takes back what one answer changed and leaves everything else alone, in any order. Where a later answer
+ * changed the same item again, that later change stays, and reverting it then goes back past this one too.
+ */
+export function revert(data:Data,undo:Undo,others:Undo[]=[]):{data:Data;others:Undo[]}{
+ const added=new Set(undo.added),keep=(x:{id:string})=>!added.has(x.id),keepId=(id:string)=>!added.has(id);
+ const moved=new Map(undo.moved.map(x=>[x.id,x])),done=new Set(undo.done);
+ const back=(e:Entry):Entry=>{
+  const m=moved.get(e.id);
+  if(m)e={...e,date:m.date,start:m.start,end:m.end,remind:m.remind??(m.start==null?undefined:e.remind)};
+  return done.has(e.id)?{...e,done:undefined}:e;
+ };
+ const left=[...others].sort((a,b)=>a.at-b.at).map(u=>{
+  const next={...u,added:u.added,moved:u.moved.filter(keep),done:u.done.filter(keepId),removed:u.removed.filter(keep)};
+  if(u.at<=undo.at)return next;
+  next.moved=next.moved.map(x=>{const m=moved.get(x.id);moved.delete(x.id);return m??x});
+  next.removed=next.removed.map(back);
+  return next;
+ });
+ const here=new Set(data.entries.map(e=>e.id));
+ return {others:left,data:{...data,entries:[...data.entries.filter(keep),...undo.removed.filter(e=>!here.has(e.id))].map(back),goals:data.goals.filter(keep),habits:data.habits.filter(keep)}};
+}
+/** Answers accepted before undo was saved: what they added can still be found by looking for it. */
+export function recover(m:Message,data:Data):Undo|null{
+ const undo:Undo={at:0,added:[],moved:[],done:[],removed:[]},ids=new Set([...data.goals,...data.habits].map(x=>x.id));
+ for(const c of (m.changes??[]).filter((_,i)=>!m.skipped?.includes(i))){
+  if(c.kind==='entry'){const on=new Set(c.dates);undo.added.push(...data.entries.filter(e=>e.type===c.item.type&&e.title===c.item.title&&e.start===c.item.start&&e.end===c.item.end&&on.has(e.date)).map(e=>e.id))}
+  else if((c.kind==='goal'||c.kind==='habit')&&ids.has(c.item.id))undo.added.push(c.item.id);
+ }
+ return undo.added.length?undo:null;
 }
 
 export function summary(c:Change,h24:boolean):{title:string;detail:string}{
@@ -134,10 +163,12 @@ export function summary(c:Change,h24:boolean):{title:string;detail:string}{
  return {title:a.title,detail:type+' · '+when+at(a.start,a.end)+(a.remind!=null?' · reminder':'')};
 }
 
+export const chatStart=(messages:Message[])=>messages.map(m=>m.role).lastIndexOf('new')+1;
 /** The recent conversation, kept short enough for Groq's per-minute limit. */
 export function history(messages:Message[],limit=3000){
  const out:{role:'user'|'assistant';content:string}[]=[];let used=0;
- for(const m of messages.slice(-10).reverse()){
+ for(const m of messages.slice(Math.max(chatStart(messages),messages.length-10)).reverse()){
+  if(m.role==='new')continue;
   let content=m.text;
   if(m.changes?.length)content+='\n['+(m.applied?'Accepted':'Suggested, not accepted')+': '+m.changes.map(c=>{const s=summary(c,true);return s.title+' ('+s.detail+')'}).join('; ')+']';
   // The newest message may be a whole schedule, so it is never cut.

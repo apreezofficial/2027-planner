@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {dow,initial,validate,type Data} from '../app/model.ts';
-import {apply,check,describe,history,revert,summary} from '../app/planning.ts';
+import {apply,check,describe,history,recover,revert,summary} from '../app/planning.ts';
 import {reminders} from '../app/reminders.ts';
 
 const today='2027-01-01';
@@ -11,6 +11,9 @@ const data:Data={...initial,
  habits:[{id:'h',name:'Read',days:[1,2,3,4,5],log:['2026-12-31']}]};
 const seen=describe(data,new Date(2027,0,1,9,5),today);
 const run=(...c:unknown[])=>check(c,data,seen.refs,today);
+
+// What is left after a visit: everything is kept in the browser as JSON.
+const saved=<T,>(x:T):T=>JSON.parse(JSON.stringify(x));
 
 test('the AI sees plans, goals and habits, but no ids or note text',()=>{
  for(const part of ['Friday 2027-01-01 09:05','Read 12 books (whole year, 50%): [x] January; [ ] February','Read (Mon Tue Wed Thu Fri)','Renew passport','event 18:00-19:00 | Gym','Exam'])assert.ok(seen.text.includes(part),part);
@@ -39,7 +42,7 @@ test('adding and undoing leaves the planner valid and as it was',()=>{
  const gym=result.data.entries.find(e=>e.id==='real-gym')!;
  assert.deepEqual([gym.date,gym.start,gym.end],['2027-01-05',1020,1080]);
  assert.ok(result.data.entries.find(e=>e.id==='real-late')!.done);
- assert.deepEqual(revert(result.data,result.undo),data);
+ assert.deepEqual(saved(revert(result.data,result.undo).data),saved(data));
 });
 test('history stays short, starts with the person and says what was accepted',()=>{
  const h=history([...Array.from({length:20},(_,i)=>({role:i%2?'assistant' as const:'user' as const,text:'x'.repeat(900)})),{role:'user',text:'a'},{role:'assistant',text:'b',applied:true,changes:run({kind:'habit',title:'Walk'})},{role:'user',text:'last'}]);
@@ -73,13 +76,42 @@ test('a daily schedule given mid-year fills every remaining day',()=>{
  const [later]=check([{kind:'move',ref,start:'06:30'}],full,next.refs,now),[gone]=check([{kind:'remove',ref}],full,next.refs,now);
  const moved=apply(full,[later]);
  assert.ok(moved.data.entries.filter(e=>e.title==='Gym').every(e=>e.start===390&&e.end===450));
- assert.deepEqual(revert(moved.data,moved.undo),full);
+ assert.deepEqual(saved(revert(moved.data,moved.undo).data),saved(full));
  const removed=apply(full,[gone]);
  assert.equal(removed.data.entries.length,full.entries.length-gym.length);
- assert.equal(revert(removed.data,removed.undo).entries.length,full.entries.length);
- assert.equal(revert(full,undo).entries.length,0);
+ assert.equal(revert(removed.data,removed.undo).data.entries.length,full.entries.length);
+ assert.equal(revert(full,undo).data.entries.length,0);
 });
 test('a long schedule reaches the AI whole',()=>{
  const text='6am gym\n'.repeat(700);
  assert.equal(history([{role:'user',text:'hi'},{role:'assistant',text:'hello'},{role:'user',text}]).at(-1)!.content,text);
+});
+
+test('any answer can be reverted later, in any order, without touching the rest',()=>{
+ const mine={id:'mine',type:'task' as const,date:'2027-03-01',title:'Mine',color:0},start:Data={...initial,entries:[mine]};
+ const gym={kind:'entry' as const,item:{type:'event' as const,title:'Gym',start:360,end:420,color:0},dates:['2027-03-01','2027-03-02']};
+ const a=apply(start,[gym],1),ids=a.undo.added;
+ const b=apply(a.data,[{kind:'retime',ids,title:'Gym',start:390,end:450},{kind:'move',id:'mine',title:'Mine',date:'2027-03-05'}],2);
+ const c=apply(b.data,[{kind:'retime',ids,title:'Gym',start:420,end:480},{kind:'done',id:'mine',title:'Mine'}],3);
+ const d=apply(c.data,[{kind:'remove',ids,title:'Gym'}],4);
+ const [A,B,C,D]=saved([a.undo,b.undo,c.undo,d.undo]),times=(x:typeof start)=>x.entries.filter(e=>e.title==='Gym').map(e=>e.start);
+
+ // Newest first walks straight back.
+ let r=revert(d.data,D,[A,B,C]);assert.deepEqual(times(r.data),[420,420]);
+ r=revert(r.data,C,[A,B]);assert.deepEqual(times(r.data),[390,390]);assert.ok(!r.data.entries.find(e=>e.id==='mine')!.done);
+ // The middle one first: the later time stays, then goes back to the very first time.
+ r=revert(c.data,B,[A,C]);assert.deepEqual(times(r.data),[420,420]);assert.equal(r.data.entries[0].date,'2027-03-01');
+ r=revert(r.data,r.others.find(u=>u.at===3)!,[A]);assert.deepEqual(times(r.data),[360,360]);
+ // Reverting the answer that added the gym means a later revert can't bring it back.
+ r=revert(d.data,A,[B,C,D]);r=revert(r.data,r.others.find(u=>u.at===4)!,r.others.filter(u=>u.at!==4));assert.deepEqual(times(r.data),[]);
+ // What the person did since then is kept.
+ const ticked={...b.data,entries:b.data.entries.map(e=>({...e,done:true,body:'note'}))};
+ r=revert(ticked,B,[A]);assert.ok(r.data.entries.every(e=>e.done&&e.body==='note'));assert.deepEqual(times(r.data),[360,360]);
+
+ // Answers accepted before undo was saved.
+ const old=recover({role:'assistant',text:'',applied:true,changes:[gym]},a.data)!;
+ assert.deepEqual(revert(a.data,old).data.entries,[mine]);
+});
+test('a new chat does not send the earlier one',()=>{
+ assert.deepEqual(history([{role:'user',text:'old'},{role:'assistant',text:'old'},{role:'new',text:''},{role:'user',text:'hi'}]),[{role:'user',content:'hi'}]);
 });

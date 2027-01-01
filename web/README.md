@@ -25,7 +25,9 @@ Signed-in browsers get reminders by web push, even when the planner is closed. T
 
 ## AI planning
 
-Plan (key `7`) talks through days, routines and goals using the Groq API, then suggests items you can tick and add. Nothing is saved until you accept, and it can be undone. Your messages and a summary of your planner (titles, dates, goals and habits, not note text) go to Groq. It needs a signed-in account; the key stays on PHP.
+Plan (key `7`) talks through days, routines and goals using the Groq API, then suggests items you can tick and add. Nothing is saved until you accept, and each accepted answer can be reverted later, including from earlier chats. Chats and their undo history stay in this browser.
+
+Data & export → Delete everything clears entries, goals, habits and chats on this device. It keeps settings and the cloud backup, and an empty planner can't replace that backup. Your messages and a summary of your planner (titles, dates, goals and habits, not note text) go to Groq. It needs a signed-in account; the key stays on PHP.
 
 ## Planner UI and data tools
 
